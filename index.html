@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>勇者の冒険 - ドラゴン討伐記</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#171a2c;color:#fff;
+ font-family:monospace;text-align:center;
+ image-rendering:pixelated;
+}
+header{
+ background:#292d4b;padding:18px 8px;
+ border-bottom:5px solid #e5b65a;
+}
+h1{color:#ffdb70;font-size:clamp(21px,5vw,34px);margin:5px}
+h2{color:#ffda77}
+p{line-height:1.7}
+button,select,input{
+ font-family:monospace;font-size:15px;
+ padding:11px;border:3px solid #111;
+ border-radius:5px;
+}
+button{
+ background:#e5b65a;color:#211b17;
+ font-weight:bold;cursor:pointer;
+ box-shadow:0 4px #92702c;
+ margin:4px;
+}
+button:active{transform:translateY(3px);box-shadow:none}
+button:disabled{opacity:.4;cursor:not-allowed}
+.panel{
+ background:#292d4b;border:3px solid #626b9c;
+ border-radius:9px;padding:15px;margin:12px auto;
+ max-width:850px;
+}
+#setup{max-width:600px}
+#game{display:none}
+#board{
+ display:grid;grid-template-columns:repeat(6,1fr);
+ gap:5px;max-width:720px;margin:15px auto;
+}
+.cell{
+ min-height:75px;background:#526b4a;
+ border:3px solid #293c30;border-radius:5px;
+ display:flex;flex-direction:column;
+ justify-content:center;align-items:center;
+ font-size:12px;position:relative;padding:3px;
+}
+.cell:nth-child(3n){background:#806d4d}
+.cell.boss{background:#862f3b}
+.cell.goal{background:#b28a30}
+.cell.rest{background:#376c91}
+.cell.treasure{background:#8a6a27}
+.cell .num{color:#ffe38b;font-size:10px}
+.pieces{font-size:17px;line-height:1.5}
+#players{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));
+ gap:8px;
+}
+.player{
+ background:#393e61;padding:10px;border-radius:6px;
+ border:2px solid #626b9c;
+}
+.player.active{border:3px solid #ffdb70;background:#56502f}
+#dice{
+ font-size:65px;color:#ffdf78;
+ padding:8px;
+}
+#message{
+ min-height:65px;color:#ffe69a;
+ line-height:1.7;
+}
+#battle{display:none}
+#battleArt{font-size:65px}
+.bar{
+ background:#15182a;height:15px;border-radius:10px;
+ overflow:hidden;margin:5px 0;
+}
+.fill{height:100%;background:#55ce78;width:100%}
+.enemyfill{background:#e45c5c}
+.small{font-size:12px;color:#c4c9e8}
+input,select{max-width:100%;background:#fff}
+footer{padding:20px;color:#8f95b8;font-size:12px}
+@media(max-width:450px){
+ #board{gap:3px}
+ .cell{min-height:65px;font-size:10px}
+ .pieces{font-size:14px}
+ button{font-size:13px;padding:10px 8px}
+}
+</style>
+</head>
+<body>
+
+<header>
+ <div>⚔ PIXEL FANTASY RPG ⚔</div>
+ <h1>🐉 勇者の冒険</h1>
+ <div>～ ドラゴン討伐記 ～</div>
+</header>
+
+<section id="setup" class="panel">
+ <h2>📜 冒険の準備</h2>
+ <p>仲間を集めて、伝説のドラゴンを倒そう！</p>
+ <p>プレイ人数（3～8人）</p>
+ <select id="count">
+  <option>3</option><option>4</option><option>5</option>
+  <option>6</option><option>7</option><option>8</option>
+ </select>
+ <div id="characterSettings"></div>
+ <button onclick="startGame()">冒険を始める！</button>
+ <p class="small">※勇者は必ず1人必要です。</p>
+</section>
+
+<main id="game">
+ <div class="panel">
+  <h2>🗺 冒険のマップ</h2>
+  <div id="board"></div>
+  <p class="small">START → ドラゴンの城 → GOAL</p>
+ </div>
+
+ <div class="panel">
+  <h2>👑 冒険者たち</h2>
+  <div id="players"></div>
+ </div>
+
+ <div class="panel">
+  <div id="turn"></div>
+  <div id="dice">🎲</div>
+  <button id="rollBtn" onclick="rollDice()">🎲 サイコロを振る</button>
+  <div id="message">冒険の始まりだ！サイコロを振ろう！</div>
+ </div>
+
+ <div class="panel" id="battle">
+  <h2 id="battleTitle">⚔ BATTLE ⚔</h2>
+  <div id="battleArt">🐉</div>
+  <div id="enemyName"></div>
+  <div id="enemyStats"></div>
+  <div class="bar"><div id="enemyBar" class="fill enemyfill"></div></div>
+  <div id="heroStats"></div>
+  <div class="bar"><div id="heroBar" class="fill"></div></div>
+  <button onclick="attack()">⚔ 攻撃する</button>
+  <button onclick="magicAttack()">✨ 必殺技</button>
+  <button onclick="potion()">🧪 回復薬</button>
+  <p class="small">必殺技はコイン3枚消費。回復薬は1回だけ。</p>
+ </div>
+
+ <div class="panel">
+  <h2>📖 冒険の記録</h2>
+  <div id="log" style="text-align:left;font-size:12px;line-height:1.9"></div>
+ </div>
+
+ <button onclick="location.reload()">🔄 最初から遊ぶ</button>
+</main>
+
+<footer>PIXEL FANTASY RPG / OFFLINE GAME</footer>
+
+<script>
+const jobs={
+ "勇者":{icon:"🗡️",hp:35,atk:9,heal:3},
+ "弓使い":{icon:"🏹",hp:27,atk:11,heal:0},
+ "魔法使い":{icon:"🧙",hp:23,atk:14,heal:2},
+ "アタッカー":{icon:"⚔️",hp:32,atk:13,heal:0},
+ "ヒーラー":{icon:"💚",hp:30,atk:6,heal:12},
+ "騎士":{icon:"🛡️",hp:42,atk:8,heal:2}
+};
+
+const events=[
+ {name:"平原",icon:"🌱",type:"none"},
+ {name:"宝箱",icon:"🎁",type:"coin"},
+ {name:"休憩所",icon:"🏕️",type:"rest"},
+ {name:"スライム",icon:"🟢",type:"enemy"},
+ {name:"コイン",icon:"🪙",type:"coin"},
+ {name:"薬草",icon:"🌿",type:"heal"},
+ {name:"ゴブリン",icon:"👺",type:"enemy"},
+ {name:"幸運",icon:"🍀",type:"bonus"},
+ {name:"毒沼",icon:"☠️",type:"poison"},
+ {name:"宝箱",icon:"💎",type:"coin"},
+ {name:"休憩所",icon:"🏕️",type:"rest"},
+ {name:"ドラゴン兵",icon:"🐲",type:"enemy"},
+ {name:"薬草",icon:"🌿",type:"heal"},
+ {name:"古代遺跡",icon:"🏛️",type:"coin"},
+ {name:"魔物",icon:"👹",type:"enemy"},
+ {name:"幸運",icon:"⭐",type:"bonus"},
+ {name:"毒沼",icon:"☠️",type:"poison"},
+ {name:"宝箱",icon:"🎁",type:"coin"},
+ {name:"休憩所",icon:"🏕️",type:"rest"},
+ {name:"魔王の手下",icon:"👿",type:"enemy"},
+ {name:"薬草",icon:"🌿",type:"heal"},
+ {name:"宝箱",icon:"💎",type:"coin"},
+ {name:"ドラゴン兵",icon:"🐲",type:"enemy"},
+ {name:"伝説の武器",icon:"⚔️",type:"bonus"},
+ {name:"休憩所",icon:"🏕️",type:"rest"},
+ {name:"ラスボス",icon:"🐉",type:"boss"},
+ {name:"GOAL",icon:"🏆",type:"goal"}
+];
+
+let players=[],turn=0,finished=false,battleState=null;
+let currentPlayer=null;
+const $=id=>document.getElementById(id);
+
+function makeSettings(){
+ const n=+$("count").value;
+ let html="";
+ for(let i=0;i<n;i++){
+  html+=`<div class="panel">
+   <b>プレイヤー ${i+1}</b><br><br>
+   <input id="name${i}" maxlength="8" placeholder="名前（省略可）">
+   <br><br>
+   <select id="job${i}">
+    ${Object.keys(jobs).map(j=>`<option>${j}</option>`).join("")}
+   </select>
+  </div>`;
+ }
+ $("characterSettings").innerHTML=html;
+}
+$("count").addEventListener("change",makeSettings);
+makeSettings();
+
+function startGame(){
+ const n=+$("count").value;
+ const chosen=[];
+ for(let i=0;i<n;i++){
+  chosen.push($("job"+i).value);
+ }
+ if(!chosen.includes("勇者")){
+  alert("勇者を必ず1人選択してください！");
+  return;
+ }
+ players=[];
+ for(let i=0;i<n;i++){
+  const job=jobs[chosen[i]];
+  players.push({
+   name:$("name"+i).value.trim()||"冒険者"+(i+1),
+   job:chosen[i],icon:job.icon,
+   hp:job.hp,maxHp:job.hp,atk:job.atk,
+   heal:job.heal,pos:0,coins:5,
+   skip:false,done:false,potion:true
+  });
+ }
+ $("setup").style.display="none";
+ $("game").style.display="block";
+ drawBoard();
+ drawPlayers();
+ updateTurn();
+ log("冒険が始まった！全員にコイン5枚を配布！");
+}
+
+function drawBoard(){
+ let html="";
+ events.forEach((e,i)=>{
+  let pieces=players.filter(p=>p.pos===i)
+   .map(p=>p.icon).join("");
+  let cls=e.type==="boss"?"boss":
+   e.type==="goal"?"goal":
+   e.type==="rest"?"rest":
+   e.type==="coin"?"treasure":"";
+  html+=`<div class="cell ${cls}">
+   <span class="num">${i+1}</span>
+   <span>${e.icon}</span>
+   <b>${e.name}</b>
+   <span class="pieces">${pieces}</span>
+  </div>`;
+ });
+ $("board").innerHTML=html;
+}
+
+function drawPlayers(){
+ $("players").innerHTML=players.map((p,i)=>`
+ <div class="player ${i===turn&&!finished?"active":""}">
+  <b>${p.icon} ${p.name}</b><br>
+  <span class="small">${p.job}</span><br>
+  ❤️ ${p.hp}/${p.maxHp}<br>
+  🪙 ${p.coins}<br>
+  📍 ${p.pos+1}マス目
+  ${p.done?"<br>🏆 ゴール！":""}
+ </div>`).join("");
+}
+
+function log(s){
+ $("log").innerHTML="▶ "+s+"<br>"+$("log").innerHTML;
+}
+
+function updateTurn(){
+ if(finished)return;
+ currentPlayer=players[turn];
+ drawPlayers();
+ $("turn").innerHTML=`<h2>${currentPlayer.icon} ${currentPlayer.name} のターン</h2>`;
+ $("rollBtn").disabled=currentPlayer.done||!!battleState;
+}
+
+function nextTurn(){
+ if(players.every(p=>p.done)){
+  endGame();return;
+ }
+ let attempts=0;
+ do{
+  turn=(turn+1)%players.length;
+  attempts++;
+ }while((players[turn].done||players[turn].hp<=0)&&attempts<=players.length);
+ if(players.every(p=>p.done||p.hp<=0)){
+  endGame();return;
+ }
+ updateTurn();
+}
+
+function rollDice(){
+ let p=currentPlayer;
+ if(p.skip){
+  p.skip=false;
+  log(p.name+" は休憩中！1回休み！");
+  $("message").textContent="🏕️ 休憩中！次の人へ。";
+  nextTurn();return;
+ }
+ let dice=Math.floor(Math.random()*6)+1;
+ $("dice").textContent=["⚀","⚁","⚂","⚃","⚄","⚅"][dice-1];
+ $("rollBtn").disabled=true;
+ log(p.name+" は "+dice+" を出した！");
+ $("message").textContent=dice+" マス進む！";
+ p.pos=Math.min(p.pos+dice,events.length-1);
+ drawBoard();
+ setTimeout(()=>land(),450);
+}
+
+function land(){
+ let p=currentPlayer;
+ let e=events[p.pos];
+ log(p.name+" は「"+e.name+"」に到着！");
+ switch(e.type){
+  case "coin":
+   let gain=3+Math.floor(Math.random()*4);
+   p.coins+=gain;
+   say("🪙 コインを"+gain+"枚ゲット！");
+   break;
+  case "rest":
+   p.hp=Math.min(p.maxHp,p.hp+12);
+   p.skip=true;
+   say("🏕️ HPが12回復！次のターンは1回休み！");
+   break;
+  case "heal":
+   p.hp=Math.min(p.maxHp,p.hp+10);
+   say("🌿 薬草でHPが10回復！");
+   break;
+  case "bonus":
+   p.coins+=5;
+   p.hp=Math.min(p.maxHp,p.hp+5);
+   say("🍀 幸運！コイン5枚とHP5回復！");
+   break;
+  case "poison":
+   p.hp-=7;
+   say("☠️ 毒沼！HPが7減った！");
+   break;
+  case "enemy":
+   startBattle(false);
+   return;
+  case "boss":
+   if(p.coins<15){
+    p.pos=Math.max(0,p.pos-5);
+    say("🐉 ドラゴンの結界！コイン15枚必要！5マス後退！");
+    break;
+   }
+   startBattle(true);
+   return;
+  case "goal":
+   p.done=true;
+   say("🏆 "+p.name+" がゴール！");
+   log(p.name+" が冒険を制覇した！");
+   break;
+  default:
+   say("🌱 静かな道。何も起こらなかった。");
+ }
+ if(p.hp<=0){
+  p.hp=1;
+  p.pos=Math.max(0,p.pos-3);
+  say("💫 力尽きた！HP1で3マス後退！");
+ }
+ drawBoard();drawPlayers();
+ nextTurn();
+}
+
+function say(s){
+ $("message").textContent=s;
+ log(s);
+}
+
+function startBattle(boss){
+ let p=currentPlayer;
+ battleState={
+  boss,
+  hp:boss?100:18+Math.floor(Math.random()*16),
+  maxHp:boss?100:18+Math.floor(Math.random()*16),
+  name:boss?"炎竜リオレウス":"野生のモンスター",
+  icon:boss?"🐉":"👹"
+ };
+ // 通常モンスターの最大HPと現在HPを統一
+ if(!boss)battleState.hp=battleState.maxHp;
+ $("battle").style.display="block";
+ $("battleTitle").textContent=boss?"🔥 FINAL BOSS BATTLE 🔥":"⚔ モンスターとの戦闘！";
+ $("battleArt").textContent=battleState.icon;
+ $("enemyName").textContent=battleState.name;
+ say(boss?"ラスボス出現！15コインを支払って挑戦！":"モンスターが現れた！");
+ updateBattle();
+}
+
+function updateBattle(){
+ if(!battleState)return;
+ let p=currentPlayer,e=battleState;
+ $("enemyStats").textContent=`敵HP：${e.hp}/${e.maxHp}`;
+ $("heroStats").textContent=`${p.name} HP：${p.hp}/${p.maxHp}`;
+ $("enemyBar").style.width=Math.max(0,e.hp/e.maxHp*100)+"%";
+ $("heroBar").style.width=Math.max(0,p.hp/p.maxHp*100)+"%";
+}
+
+function attack(){
+ if(!battleState)return;
+ let p=currentPlayer;
+ let damage=p.atk+Math.floor(Math.random()*6);
+ battleState.hp-=damage;
+ log(p.name+" の攻撃！"+damage+"ダメージ！");
+ if(checkVictory())return;
+ enemyAttack();
+}
+
+function magicAttack(){
+ if(!battleState)return;
+ let p=currentPlayer;
+ if(p.coins<3){say("コインが足りない！");return;}
+ p.coins-=3;
+ let damage=p.atk*2+Math.floor(Math.random()*8);
+ battleState.hp-=damage;
+ log("必殺技！"+damage+"ダメージ！");
+ if(checkVictory())return;
+ enemyAttack();
+}
+
+function potion(){
+ let p=currentPlayer;
+ if(!battleState||!p.potion)return;
+ p.potion=false;
+ p.hp=Math.min(p.maxHp,p.hp+15);
+ say("🧪 回復薬を使った！HPが回復！");
+ updateBattle();
+ enemyAttack();
+}
+
+function enemyAttack(){
+ if(!battleState)return;
+ let p=currentPlayer,e=battleState;
+ let damage=e.boss?10+Math.floor(Math.random()*7):5+Math.floor(Math.random()*7);
+ p.hp-=damage;
+ log(e.name+" の反撃！"+damage+"ダメージ！");
+ if(p.hp<=0){
+  p.hp=1;
+  p.coins=Math.max(0,p.coins-3);
+  p.pos=Math.max(0,p.pos-3);
+  finishBattle(false);
+  say("💫 敗北！HP1、コイン3枚を失い3マス後退！");
+  return;
+ }
+ updateBattle();drawPlayers();
+}
+
+function checkVictory(){
+ if(battleState.hp>0){
+  updateBattle();return false;
+ }
+ let boss=battleState.boss;
+ let p=currentPlayer;
+ if(boss){
+  p.coins+=20;
+  p.done=true;
+  log("伝説のドラゴンを討伐！コイン20枚獲得！");
+  say("🐉 ドラゴン討伐成功！"+p.name+" が優勝！");
+ }else{
+  let reward=5;
+  p.coins+=reward;
+  p.hp=Math.min(p.maxHp,p.hp+5);
+  say("⚔ 勝利！コイン5枚とHP5回復！");
+ }
+ finishBattle(true);
+ return true;
+}
+
+function finishBattle(win){
+ battleState=null;
+ $("battle").style.display="none";
+ drawBoard();drawPlayers();
+ if(players.every(p=>p.done||p.hp<=0)){
+  endGame();return;
+ }
+ nextTurn();
+}
+
+function endGame(){
+ finished=true;
+ $("rollBtn").disabled=true;
+ let ranking=[...players].sort((a,b)=>{
+  if(a.done!==b.done)return a.done?-1:1;
+  return b.pos-a.pos||b.coins-a.coins;
+ });
+ $("turn").innerHTML="<h2>🏆 冒険終了！</h2>";
+ $("message").innerHTML="勇者たちの冒険が終わった！<br>"+
+ ranking.map((p,i)=>
+ (i+1)+"位 "+p.icon+" "+p.name+"（"+p.pos+"マス / "+p.coins+"コイン）"
+ ).join("<br>");
+ log("冒険終了！順位が決定しました！");
+ drawPlayers();
+}
+
+</script>
+</body>
+</html>
